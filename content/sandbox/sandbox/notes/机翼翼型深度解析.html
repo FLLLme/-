@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SimplePlanes 2 · 机翼翼型深度解析</title>
+<style>
+:root{
+  --bg:#f5f6f8; --surface:#ffffff; --surface-alt:#f0f2f5;
+  --text:#1f2329; --text-sub:#555e6b; --text-mute:#8a929c;
+  --border:#e2e5ea; --accent:#2563eb; --accent-soft:#eaf1ff;
+  --red:#c0392b; --red-soft:#fdecea; --green:#1e7a52; --green-soft:#e7f5ee;
+  --amber:#9a6700; --amber-soft:#fdf3dc; --purple:#6d3fb5; --purple-soft:#f1eafa;
+  --radius:12px; --shadow:0 1px 3px rgba(0,0,0,.06),0 4px 16px rgba(0,0,0,.04);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--bg); color:var(--text); line-height:1.75; font-size:15px;
+  -webkit-font-smoothing:antialiased; padding-bottom:60px;
+}
+.wrap{max-width:920px;margin:0 auto;padding:0 20px}
+
+header{
+  background:linear-gradient(135deg,#1e3a6d,#0f766e); color:#fff;
+  padding:46px 0 40px; margin-bottom:32px;
+}
+header .wrap{display:flex;flex-direction:column;gap:8px}
+header h1{font-size:30px;font-weight:700;letter-spacing:.5px;line-height:1.3}
+header .sub{font-size:14px;opacity:.85;font-weight:400}
+header .tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+header .tag{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.25);
+  padding:4px 11px;border-radius:20px;font-size:12px}
+
+nav{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:14px 18px;margin-bottom:28px;
+  display:flex;flex-wrap:wrap;gap:8px}
+nav a{color:var(--accent);text-decoration:none;font-size:13px;padding:5px 11px;
+  border-radius:7px;background:var(--accent-soft);transition:.15s}
+nav a:hover{background:var(--accent);color:#fff}
+
+section{margin-bottom:34px;scroll-margin-top:16px}
+h2{font-size:21px;font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:10px}
+h2 .num{display:inline-flex;align-items:center;justify-content:center;
+  width:30px;height:30px;border-radius:8px;background:var(--accent);color:#fff;
+  font-size:15px;flex:none}
+.lead{color:var(--text-sub);font-size:14px;margin-bottom:16px}
+
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:20px 22px;margin-bottom:14px}
+.card h3{font-size:16px;font-weight:650;margin-bottom:10px;color:var(--text)}
+
+.callout{border-left:4px solid var(--accent);background:var(--accent-soft);
+  padding:12px 16px;border-radius:0 8px 8px 0;margin:12px 0;font-size:14px}
+.callout.red{border-color:var(--red);background:var(--red-soft)}
+.callout.green{border-color:var(--green);background:var(--green-soft)}
+.callout.amber{border-color:var(--amber);background:var(--amber-soft)}
+.callout.purple{border-color:var(--purple);background:var(--purple-soft)}
+.callout b{font-weight:650}
+
+.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:12px 0;border:1px solid var(--border);border-radius:9px}
+table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:460px}
+th{background:var(--surface-alt);font-weight:650;text-align:left;padding:10px 13px;
+  border-bottom:2px solid var(--border);color:var(--text-sub);white-space:nowrap}
+td{padding:10px 13px;border-bottom:1px solid var(--border)}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:var(--surface-alt)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+
+.formula{background:#1f2430;color:#e8ecf4;padding:14px 16px;border-radius:9px;
+  font-family:"SF Mono",Consolas,"Liberation Mono",monospace;font-size:12.8px;
+  line-height:1.9;overflow-x:auto;white-space:pre;margin:12px 0}
+.formula .k{color:#7dd3fc}.formula .v{color:#fbbf24}.formula .c{color:#94a3b8}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:12px 0}
+.mini{background:var(--surface-alt);border-radius:9px;padding:14px 16px;border:1px solid var(--border)}
+.mini .t{font-weight:650;font-size:14px;margin-bottom:5px}
+.mini .d{font-size:13px;color:var(--text-sub)}
+.mini .v{font-size:21px;font-weight:700;color:var(--accent);margin:4px 0}
+
+ul,ol{padding-left:22px;margin:8px 0}
+li{margin:5px 0}
+code{background:var(--surface-alt);padding:1px 6px;border-radius:5px;
+  font-family:Consolas,monospace;font-size:.9em;color:var(--purple)}
+
+.step{display:flex;gap:12px;margin:10px 0;align-items:flex-start}
+.step .n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accent);
+  color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600}
+.step .c{font-size:14px}
+
+footer{text-align:center;color:var(--text-mute);font-size:12px;margin-top:40px;
+  padding-top:20px;border-top:1px solid var(--border)}
+
+@media(max-width:600px){
+  header{padding:32px 0 28px}
+  header h1{font-size:23px}
+  .card{padding:16px}
+  h2{font-size:18px}
+  body{font-size:14px}
+  .formula{font-size:11.3px;padding:11px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>机翼翼型 · 深度解析</h1>
+    <div class="sub">SimplePlanes 2 · 基于 NACA4Digit 与 WingBuilder 反编译实证 · 2026-12-06</div>
+    <div class="tags">
+      <span class="tag">厚度 / 弯度 / 弯度位置</span>
+      <span class="tag">升力与阻力</span>
+      <span class="tag">翼型反转</span>
+      <span class="tag">调参速查</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+<nav>
+  <a href="#s1">1 · 参数对应关系</a>
+  <a href="#s2">2 · 厚度</a>
+  <a href="#s3">3 · 弯度</a>
+  <a href="#s4">4 · 弯度位置</a>
+  <a href="#s5">5 · 交互与调参</a>
+  <a href="#s6">6 · 翼型反转</a>
+  <a href="#s7">7 · 反转实用结论</a>
+</nav>
+
+<!-- SECTION 1 -->
+<section id="s1">
+  <h2><span class="num">1</span>四个参数的真实对应关系</h2>
+  <p class="lead">游戏使用 NACA 4-digit 翼型。反编译后，<code>NACA4Digit</code> 只有<strong>三个独立气动自由度</strong>。</p>
+
+  <div class="card">
+    <h3>代码字段对照</h3>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>设计器参数</th><th>代码字段</th><th>换算</th></tr></thead>
+        <tbody>
+          <tr><td>厚度</td><td><code>_thicknessScale</code></td><td>输入值 × 0.01</td></tr>
+          <tr><td>弯度 / 弯度高度</td><td><code>_camberHeight</code></td><td>输入值 × 0.01</td></tr>
+          <tr><td>弯度位置</td><td><code>_camberPosition</code></td><td>输入值 × 0.1</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout amber">
+      <b>关键：</b>“弯曲度”和“弯曲高度”在代码层是<strong>同一个参数</strong>——前者是百分比，后者是绝对高度（百分比 × 弦长）。不存在第四个独立气动自由度。
+    </div>
+    <div class="callout red">
+      <b>不要混淆：</b>设计器里的“机翼弯曲（Bend）”是<strong>展向弯折</strong>，不参与 NACA 翼型气动计算。它改变机翼几何与局部迎角分布，不是翼型弯度。
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 2 -->
+<section id="s2">
+  <h2><span class="num">2</span>厚度的影响</h2>
+
+  <div class="card">
+    <h3>升力：升力斜率上升</h3>
+    <div class="formula">Clα = 1.05 × (5.0315·t + 6.2788) × corr(t, Re)
+corr ≈ 1 + tg·(B + tg·C)    <span class="c">// tg = 后缘厚度梯度</span></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>厚度 t</th><th class="num">Clα (/rad)</th><th class="num">Clα (/deg)</th><th class="num">零升阻力因子</th></tr></thead>
+        <tbody>
+          <tr><td>6%</td><td class="num">7.38</td><td class="num">0.129</td><td class="num">2.098</td></tr>
+          <tr><td>9%</td><td class="num">7.80</td><td class="num">0.136</td><td class="num">2.149</td></tr>
+          <tr><td>12%</td><td class="num">8.22</td><td class="num">0.144</td><td class="num">2.204</td></tr>
+          <tr><td>15%</td><td class="num">8.66</td><td class="num">0.151</td><td class="num">2.266</td></tr>
+          <tr><td>18%</td><td class="num">9.12</td><td class="num">0.159</td><td class="num">2.338</td></tr>
+          <tr><td>21%</td><td class="num">9.58</td><td class="num">0.167</td><td class="num">2.424</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout green">
+      <b>厚度 6% → 21%，升力斜率提高约 30%。</b>这是模型内相当显著的增益，因为厚度同时提高了后缘梯度修正项。
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>阻力：零升阻力上升</h3>
+    <div class="formula">CD0 = cf(Re) × (1 + k·meanThickness + 100·meanThickness⁴) × 2
+k = 2.0  若最大厚度位置 &lt; 30% 弦长
+k = 1.2  若最大厚度位置 ≥ 30% 弦长</div>
+    <ul>
+      <li>厚度 6%→21%，CD0 因子从 2.098 升到 2.424，<strong>约 +15.5%</strong>。</li>
+      <li>最大厚度前移到 30% 弦长以内，厚度阻力项按 <code>k=2.0</code> 计算：12% 厚度下 CD0 再增约 <strong>5.9%</strong>，15% 厚度增约 <strong>7.2%</strong>。</li>
+      <li>厚度还会降低临界马赫数，跨音速波阻上升。</li>
+    </ul>
+    <div class="callout amber">
+      <b>结论：</b>厚度是“升力斜率与阻力同时上升”的参数。12%–15% 是较均衡区间；超过 18% 后升力增益趋缓、阻力继续涨。
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 3 -->
+<section id="s3">
+  <h2><span class="num">3</span>弯度（弯度高度）的影响</h2>
+  <p class="lead">弯度通过 <code>DesignParameters</code> 表改变设计升力、理想迎角与俯仰力矩。</p>
+
+  <div class="card">
+    <h3>核心公式</h3>
+    <div class="formula">designCl   = 0.75~0.90 × m × 1.667
+idealAlpha = 2.81~-1.60 ° × m × 1.667
+Cm         = -0.118~-0.266 × m × 1.667
+alphaZero  = idealAlpha(rad) − designCl / Clα</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>项目</th><th>随弯度增大</th></tr></thead>
+        <tbody>
+          <tr><td>零升力角 <code>alphaZero</code></td><td>更负（同迎角下升力更大）</td></tr>
+          <tr><td>设计升力系数</td><td>线性增大</td></tr>
+          <tr><td>俯仰力矩 <code>Cm</code></td><td>更负（更强低头力矩）</td></tr>
+          <tr><td>最大升力 <code>CLmax</code></td><td>提高（查表 <code>ClMaxD1/D2/D3</code> 叠加）</td></tr>
+          <tr><td>零升阻力</td><td><strong>基本不变</strong>（CD0 只含厚度项）</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout green">
+      <b>弯度是“提高升力、不直接增加零升阻力”的参数。</b>代价是低头力矩增大、巡航配平阻力增加。
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 4 -->
+<section id="s4">
+  <h2><span class="num">4</span>弯度位置的影响</h2>
+  <p class="lead">位置 <code>p</code> 从 20% 到 70% 弦长，设计参数系数变化如下。</p>
+
+  <div class="card">
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>弯度位置 p</th><th class="num">设计 Cl 系数</th><th class="num">理想迎角系数</th><th class="num">力矩系数</th></tr></thead>
+        <tbody>
+          <tr><td>20%</td><td class="num">0.90</td><td class="num">+2.81°</td><td class="num">−0.118</td></tr>
+          <tr><td>30%</td><td class="num">0.80</td><td class="num">+1.80°</td><td class="num">−0.184</td></tr>
+          <tr><td>40%</td><td class="num">0.76</td><td class="num">+0.74°</td><td class="num">−0.157</td></tr>
+          <tr><td>50%</td><td class="num">0.75</td><td class="num">0.00°</td><td class="num">−0.187</td></tr>
+          <tr><td>60%</td><td class="num">0.76</td><td class="num">−0.74°</td><td class="num">−0.222</td></tr>
+          <tr><td>70%</td><td class="num">0.80</td><td class="num">−1.60°</td><td class="num">−0.266</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="grid">
+      <div class="mini">
+        <div class="t">弯度靠前（20%–30%）</div>
+        <div class="d">设计升力系数更高、理想迎角为正、低头力矩较小；失速更突然，前缘易分离。</div>
+      </div>
+      <div class="mini">
+        <div class="t">弯度靠后（60%–70%）</div>
+        <div class="d">理想迎角为负、低头力矩更强；失速更平缓，但配平代价更大。</div>
+      </div>
+      <div class="mini">
+        <div class="t">50% 附近</div>
+        <div class="d">理想迎角为零，是“零迎角设计”的中性点。</div>
+      </div>
+    </div>
+    <div class="callout red">
+      <b>阻力陷阱：</b>若弯度位置把最大厚度也带到 30% 弦长以内，会触发 <code>k=2.0</code> 的阻力惩罚，CD0 额外上升约 6%–7%。
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 5 -->
+<section id="s5">
+  <h2><span class="num">5</span>交互与调参建议</h2>
+
+  <div class="card">
+    <h3>四者的交互</h3>
+    <div class="step"><div class="n">1</div><div class="c"><strong>厚度 + 弯度</strong>：厚度提高 Clα，弯度提高设计 Cl；叠加会显著提高 CLmax，但失速更猛烈。</div></div>
+    <div class="step"><div class="n">2</div><div class="c"><strong>弯度位置 + 最大厚度位置</strong>：两者常一起移动。弯度前移往往把最大厚度前移，触发阻力惩罚。</div></div>
+    <div class="step"><div class="n">3</div><div class="c"><strong>厚度 + 马赫数</strong>：厚度越大，临界马赫数越低，跨音速波阻越早出现。</div></div>
+    <div class="step"><div class="n">4</div><div class="c"><strong>弯度 + 配平</strong>：弯度越大低头力矩越强，平尾配平产生额外阻力，可能抵消升力收益。</div></div>
+  </div>
+
+  <div class="card">
+    <h3>调参速查</h3>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>目标</th><th>厚度</th><th>弯度</th><th>弯度位置</th></tr></thead>
+        <tbody>
+          <tr><td>高速低阻</td><td>9%–12%</td><td>0%–2%</td><td>不敏感</td></tr>
+          <tr><td>均衡战斗机</td><td>12%–15%</td><td>2%–3%</td><td>40%–50%</td></tr>
+          <tr><td>高升力 / 短距</td><td>15%–18%</td><td>4%–6%</td><td>30%–40%</td></tr>
+          <tr><td>平缓失速</td><td>12%–15%</td><td>2%–4%</td><td>50%–60%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout green">
+      <b>一句话：</b>厚度是唯一同时显著影响升力斜率和零升阻力的参数；弯度主要影响升力与力矩；弯度位置主要影响失速与配平。
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 6 -->
+<section id="s6">
+  <h2><span class="num">6</span>翼型反转的影响</h2>
+  <p class="lead">游戏里的“翼型反转”不是把弯度数字取负，而是<strong>沿局部 Y 轴镜像整个机翼</strong>。</p>
+
+  <div class="card">
+    <h3>先区分三种“反转”</h3>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>操作</th><th>代码实现</th><th>气动含义</th></tr></thead>
+        <tbody>
+          <tr><td><strong>翼型上下反转</strong>（Flipped / Inverted）</td><td>局部 Y 镜像</td><td>弯度反号，升力方向反转</td></tr>
+          <tr><td>左右镜像（对称/镜像部件）</td><td>X 或 Z 镜像</td><td>气动等价，只是左右互换</td></tr>
+          <tr><td>前后反转（前缘/后缘互换）</td><td>无独立开关</td><td>前缘变钝、后缘变尖，阻力剧增</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>几何变化</h3>
+    <div class="formula">flipped == true → GetTransformInMirroredYSpace(transform)</div>
+    <ul>
+      <li>上表面与下表面互换；</li>
+      <li>弯度 <code>m</code> 的符号反转（正弯度变成负弯度）；</li>
+      <li>最大弯度位置相对弦线镜像，但弦向位置不变；</li>
+      <li>厚度分布不变（厚度是上下对称量）；</li>
+      <li>机翼局部“上”方向翻转。</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3>升力变化</h3>
+    <div class="formula">正常翼型：Cl(α) = Clα·(α − α0)
+反转翼型：Cl(α) ≈ −Clα·(α − α0) = Clα·(α0 − α)</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>项目</th><th>反转后</th></tr></thead>
+        <tbody>
+          <tr><td>升力方向</td><td>反向（正迎角产生负升力）</td></tr>
+          <tr><td>零升力角 <code>α0</code></td><td>反号</td></tr>
+          <tr><td>设计升力系数</td><td>反号</td></tr>
+          <tr><td>升力斜率 <code>Clα</code></td><td>大小不变，符号反向</td></tr>
+          <tr><td>最大升力 <code>CLmax</code></td><td>正负失速角互换</td></tr>
+          <tr><td>俯仰力矩 <code>Cm</code></td><td>反号（低头变抬头）</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout amber">
+      <b>倒装机翼：</b>若机翼局部 up 朝下，反转后反而恢复正升力。这正是 <code>Flipped</code> 的设计用途。
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>阻力变化</h3>
+    <ul>
+      <li><strong>零升阻力 CD0</strong>：只取决于厚度分布与最大厚度位置，镜像后不变。</li>
+      <li><strong>诱导阻力 ∝ Cl²</strong>：升力反号后平方不变。</li>
+      <li><strong>压差阻力</strong>：正负迎角对称近似下不变。</li>
+      <li>唯一差异：弯度反号后，同一升力对应的迎角区间从正迎角移到负迎角，<strong>配平阻力</strong>会变。</li>
+    </ul>
+    <div class="callout green">
+      <b>结论：</b>反转翼型基本“不增阻、只反升力”，但配平代价明显变化。
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>控制面与标准机翼的区别</h3>
+    <p><code>ControlSurfaceRuntimeWrapper.Update</code> 接收 <code>wingFlipped</code> 参数，用于翻转副翼/襟翼的偏转方向，避免操纵反向。</p>
+    <div class="callout purple">
+      <b>标准机翼的 <code>Inverted</code> 不是翼型反转。</b>它控制机翼往哪一侧延伸（局部坐标系朝向），不改变 NACA 翼型系数。只有程序化机翼的 <code>Flipped</code> 才是真正的翼型上下镜像。
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 7 -->
+<section id="s7">
+  <h2><span class="num">7</span>反转实用结论</h2>
+  <div class="card">
+    <div class="step"><div class="n">1</div><div class="c"><strong>倒装机翼</strong>：必须开 <code>Flipped</code>，否则升力向下、飞机压不住。</div></div>
+    <div class="step"><div class="n">2</div><div class="c"><strong>正常机翼误开反转</strong>：升力反向、低头力矩变抬头、配平全反，飞机可能一离地就翻。</div></div>
+    <div class="step"><div class="n">3</div><div class="c"><strong>阻力几乎不变</strong>：不要指望反转翼型减阻，它只改变升力方向和配平。</div></div>
+    <div class="step"><div class="n">4</div><div class="c"><strong>对称翼型（弯度=0）反转</strong>：几乎没有气动差异，只影响厚度位置的上下镜像和涡流尾迹。</div></div>
+    <div class="step"><div class="n">5</div><div class="c"><strong>有弯度的翼型反转</strong>：相当于把设计升力点从正迎角搬到负迎角，失速、配平、操纵全部跟着反。</div></div>
+    <div class="callout red">
+      <b>自动翻转逻辑：</b><code>WingScript</code> 会在机翼局部 up 与世界 up 夹角超过 120° 时自动切换 <code>Flipped</code>，用于倒装机翼。手动检查时注意这个自动行为可能覆盖你的设置。
+    </div>
+  </div>
+</section>
+
+<footer>
+  基于 NACA4Digit、StandardPhysicsFunctions、WingBuilder、WingScript 反编译实证<br>
+  本报告仅作游戏机制分析，未修改任何游戏文件 · 生成于 2026-12-06 · SimplePlanes 2 载具魔改项目
+</footer>
+
+</div>
+</body>
+</html>

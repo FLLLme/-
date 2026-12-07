@@ -195,6 +195,23 @@ def build(name, files):
     return items, broken
 
 
+def verify_sandbox_files(items):
+    """沙盒笔记的 HTML 必须真实存在，否则列表里会出现"点了 404"的条目。
+
+    为什么要在数据侧拦：后台的 media_folder 与 public_folder 一旦对不上，
+    记录里的路径就指向空气。这种错误**在后台完全看不出来** ——
+    列表照常显示，点进去才 404。宁可让条目晚一轮上线，也不能对读者摆死链。
+    """
+    kept, dropped = [], []
+    for it in items:
+        rel = (it.get("file") or "").lstrip("/")
+        if rel and (ROOT / rel).is_file():
+            kept.append(it)
+        else:
+            dropped.append(it.get("file") or "（空路径）")
+    return kept, dropped
+
+
 def sort_items(items):
     """三级稳定排序：order 升序 → date 降序 → 标题升序。
 
@@ -253,6 +270,11 @@ def main() -> int:
                 failed = True
                 continue
             items = sort_items(items)
+
+            if name == "sandbox":
+                items, dropped = verify_sandbox_files(items)
+                for f in dropped:
+                    print(f"{prefix}{name}：文件不存在，已跳过 —— {f}", file=sys.stderr)
 
         if not args.dry_run:
             write_output(out, items)

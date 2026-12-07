@@ -282,9 +282,18 @@ collections:
     create: true
     delete: true
 
-    # 上传的 HTML 放进独立目录，不混在图片媒体库里
-    media_folder: 'sandbox/notes'
-    public_folder: '/sandbox/notes'
+    # ⚠️ 集合级的 media_folder 是相对【集合目录】解析的，不是相对仓库根。
+    #
+    # 实测踩坑：原来写 'sandbox/notes'，Decap 把它拼在 folder 后面，
+    # 得到 content/sandbox/sandbox/notes/ —— 凭空多了一层。
+    # 而 public_folder 声明的是 /sandbox/notes/，两者对不上，
+    # 结果就是：列表里有这条笔记，点进去 404。
+    #
+    # 所以两个字段必须都按"物理位置"来写：
+    #   media_folder  'notes'                → content/sandbox/notes/
+    #   public_folder '/content/sandbox/notes' → 与上面严格对应
+    media_folder: 'notes'
+    public_folder: '/content/sandbox/notes'
 
     identifier_field: file
     slug: '{{slug}}'

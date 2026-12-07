@@ -338,8 +338,8 @@ HTML 原样放在 `sandbox/notes/`。
 ### 数据流向
 
 ```
-后台上传 HTML  →  sandbox/notes/xxx.html          （原样存放，可直接打开）
-               →  content/sandbox/xxx.json        （记录：只存路径与排序）
+后台上传 HTML  →  content/sandbox/notes/xxx.html   （原样存放，可直接打开）
+               →  content/sandbox/xxx.json         （记录：只存路径与排序）
                         │
                         │  推送触发 sync-content.yml
                         ▼
@@ -348,6 +348,28 @@ HTML 原样放在 `sandbox/notes/`。
                         ▼
                   sandbox/index.html 读取并渲染列表
 ```
+
+### ⚠️ media_folder 是相对「集合目录」解析的
+
+这是本项目踩过的坑，改配置前务必看：
+
+```yaml
+folder:         content/sandbox
+media_folder:   'notes'                  # 结果 → content/sandbox/notes/
+public_folder:  '/content/sandbox/notes' # 必须与物理位置严格一致
+```
+
+曾经写成 `media_folder: 'sandbox/notes'`，本以为得到 `sandbox/notes/`，
+实际 Decap 把它**拼在集合目录后面**，得到了 `content/sandbox/sandbox/notes/` ——
+凭空多一层。而记录里写的公开路径是 `/sandbox/notes/…`，两者对不上。
+
+**症状**：后台和列表里一切正常，点进去才 404。这种错误在后台完全看不出来。
+
+现在 `tools/sync_extras.py` 有一道防线：沙盒笔记的 HTML 若不存在，
+该条目会被**跳过并在日志里报告**，宁可晚一轮上线，也不对读者摆死链。
+
+> 想让笔记 URL 更好看（去掉 `content/` 前缀），需要反过来把 `media_folder`
+> 写成 `'../../sandbox/notes'`，但这依赖 Decap 接受 `..` 路径 —— 未经验证，不建议。
 
 ### 两点注意
 

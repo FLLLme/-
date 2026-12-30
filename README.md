@@ -1,4 +1,4 @@
-# Ink & Logic · 个人博客
+# 未见花 · 个人博客
 
 一个**零框架**的个人博客：纯 HTML + CSS + JavaScript 实现，文章以 Markdown 文件存储，
 集成 **Twikoo** 评论系统与 **DeepSeek** AI 问答助手。

@@ -1,47 +1,50 @@
 # ============================================================================
-# 每次 GitHub Pages 部署完成后，清空 Cloudflare 边缘缓存
+# 每次推送到 main 后：等 GitHub Pages 部署完成，再清空 Cloudflare 边缘缓存
 #
 # 为什么需要
 #   Cache Rule（见 README「三·八、Cloudflare 边缘缓存」）把 HTML / JSON / XML
-#   在 Cloudflare 边缘缓存 2 小时。部署完成后立刻 purge，读者就能马上看到新内容，
-#   不必等 TTL 过期——无论修改来自后台 CMS 还是本地 git push。
+#   在边缘缓存 2 小时。部署完成后立刻 purge，读者才能马上看到新内容。
+#
+# 为什么不用 workflow_run 监听 Pages
+#   实测 GitHub 内置的 "pages build and deployment"（dynamic 工作流）
+#   不会触发 workflow_run 事件，所以改为 push 触发 + 轮询 Actions API：
+#   确认本次 commit 的 Pages 部署成功结束后再 purge。
+#
+# 注意：sync-content.yml 用 GITHUB_TOKEN 推送的提交不会再触发 push 工作流
+#   （GitHub 的防循环规则），所以那边推送后也调用了同一个脚本。
 #
 # 前置条件
-#   仓库 Secret `CLOUDFLARE_PURGE_TOKEN`：Cloudflare API Token，
-#   权限仅「Zone → Cache Purge → Purge」，范围仅 flllme.xyz。
-#   未设置时本工作流只打印警告并跳过，不影响部署。
+#   仓库 Secret `CLOUDFLARE_PURGE_TOKEN`：只有「Zone → Cache Purge → Purge」
+#   权限、仅限 flllme.xyz 的 Cloudflare API Token。
+#   未设置时脚本只打印提示并跳过，不影响部署。
 # ============================================================================
 
 name: Purge Cloudflare cache after deploy
 
 on:
-  workflow_run:
-    workflows: ["pages build and deployment"]
-    types: [completed]
+  push:
     branches: [main]
-  workflow_dispatch:        # 允许在 Actions 页面手动运行（补救用）
+  workflow_dispatch:        # 手动立即清一次（不等待部署）
 
-permissions: {}
+permissions:
+  actions: read             # 轮询 Pages 部署状态
+  contents: read
 
 jobs:
   purge:
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Purge Cloudflare edge cache
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Wait for Pages deployment, then purge Cloudflare cache
         env:
+          GH_TOKEN: ${{ github.token }}
           CF_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
           CF_ZONE_ID: 64a1df555629ebf4a485027ac936e59c
         run: |
-          if [ -z "$CF_PURGE_TOKEN" ]; then
-            echo "::warning::CLOUDFLARE_PURGE_TOKEN 未设置，跳过缓存清理"
-            exit 0
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            python3 tools/purge_cache_after_pages.py --no-wait
+          else
+            python3 tools/purge_cache_after_pages.py "${{ github.sha }}"
           fi
-          code=$(curl -sS -o purge.json -w "%{http_code}" -X POST \
-            "https://api.cloudflare.com/client/v4/zones/${CF_ZONE_ID}/purge_cache" \
-            -H "Authorization: Bearer ${CF_PURGE_TOKEN}" \
-            -H "Content-Type: application/json" \
-            --data '{"purge_everything":true}')
-          echo "HTTP ${code}"
-          cat purge.json
-          test "$code" = "200" && grep -q '"success":true' purge.json

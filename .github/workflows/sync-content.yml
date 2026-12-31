@@ -38,6 +38,7 @@ on:
 
 permissions:
   contents: write           # 需要写权限才能把生成结果推回仓库
+  actions: read             # 轮询 Pages 部署状态（部署完成后清 Cloudflare 缓存用）
 
 # 连续两次推送时串行执行，避免同时改写 posts/ 产生冲突
 concurrency:
@@ -71,6 +72,7 @@ jobs:
         run: node tools/prerender.js
 
       - name: 提交并推送
+        id: push
         run: |
           git config user.name  'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -79,8 +81,20 @@ jobs:
 
           if git diff --cached --quiet; then
             echo "posts/ 没有任何变化，跳过提交。"
+            echo "pushed=0" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
           git commit -m "chore(cms): 由 content/posts 同步生成 posts/ [skip ci]"
           git push
+          echo "pushed=1" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      # GITHUB_TOKEN 推送的提交不会再触发 push 工作流，所以这里自己等 Pages 部署完成再清缓存
+      - name: 等待 Pages 部署完成后清理 Cloudflare 缓存
+        if: steps.push.outputs.pushed == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CF_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+          CF_ZONE_ID: 64a1df555629ebf4a485027ac936e59c
+        run: python3 tools/purge_cache_after_pages.py "${{ steps.push.outputs.sha }}"

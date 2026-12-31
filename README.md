@@ -467,9 +467,15 @@ GitHub Pages 给 HTML 的 `Cache-Control` 是 `max-age=600`，而 Cloudflare 默
 | 缓存 | `cache: true`；Edge TTL **2 小时**（override origin）；Browser TTL 遵循源站（HTML / JSON 仍是 600s） |
 | 效果 | HTML、JSON、XML、Markdown、静态文章页、沙盒笔记页命中 `cf-cache-status: HIT`，直接从最近边缘返回；`/admin/` 始终 `DYNAMIC`；css / js / 图片维持默认 4h（`max-age=14400`） |
 
-**发版即生效**：`.github/workflows/purge-cache.yml` 监听 `pages build and deployment`
-（GitHub Pages 的部署工作流）的完成事件，成功后调用 Cloudflare `purge_cache`
-（`purge_everything`）。无论改动来自后台 CMS 还是本地 git push，Pages 一部署完就会清一次缓存。
+**发版即生效**：`tools/purge_cache_after_pages.py` 先轮询 GitHub Actions API，确认本次
+commit 的 `pages build and deployment` 运行已成功结束，再调用 Cloudflare `purge_cache`
+（`purge_everything`）——避免在部署完成前清缓存、把旧页面重新写回边缘。
+
+- `.github/workflows/purge-cache.yml`：每次 push 到 `main` 触发（覆盖本地推送和后台 CMS 提交），
+  也支持在 Actions 页手动运行（`workflow_dispatch`，立即清、不等待）
+- `.github/workflows/sync-content.yml`：它用 `GITHUB_TOKEN` 推送的同步提交不会再触发 push 工作流
+  （GitHub 的防循环规则），所以在推送后用同一个脚本等 Pages 部署完成再清缓存
+- 为什么不用 `workflow_run`：实测 GitHub 内置的 Pages 部署（dynamic 工作流）不会触发 `workflow_run` 事件
 
 - 该工作流依赖仓库 Secret **`CLOUDFLARE_PURGE_TOKEN`**：只有「Zone → Cache Purge → Purge」
   权限、仅限 `flllme.xyz` 的 Cloudflare API Token（名称 `blog-cache-purge-ci`）。

@@ -36,9 +36,10 @@ def load_manifest() -> list:
 
 def main() -> int:
     files = load_manifest()
+    # manifest 为空是合法状态（尚未发文 / 文章已全部删除）：
+    # 照常写出空数据包 window.POST_BUNDLE = {}，不报错，否则同步工作流会在这一步失败。
     if not files:
-        print("[bundle] manifest 中没有文章，已跳过。", file=sys.stderr)
-        return 1
+        print("[bundle] manifest 中没有文章，生成空数据包。")
 
     bundle = {}
     for name in files:

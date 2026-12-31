@@ -36,7 +36,11 @@ MANIFEST = DST / "manifest.json"
 
 
 def collect_source_files():
-    """收集源文章。以下划线或点开头的文件视为草稿/临时文件，不参与发布。"""
+    """收集源文章。以下划线或点开头的文件视为草稿/临时文件，不参与发布。
+
+    源目录不存在 → 视为路径/结构异常（由 main 中止，安全阀）；
+    目录存在但没有文章 → 合法状态（新站尚未发文，或最后一篇已被删除），返回空列表。
+    """
     if not SRC.is_dir():
         raise FileNotFoundError(f"源目录不存在：{SRC.relative_to(ROOT)}")
     return sorted(
@@ -56,15 +60,11 @@ def main() -> int:
         print(f"[sync] 错误：{exc}", file=sys.stderr)
         return 1
 
-    # 安全阀：源目录为空时绝不清空 posts/，否则会误删线上全部文章
+    # 安全阀：源目录不存在（多半是路径写错或目录被整体搬走）时中止，避免误删线上全部文章。
+    # 目录存在但没有任何文章是合法状态（例如后台删掉了最后一篇），照常同步为空清单。
+    # content/posts/.gitkeep 保证这个目录在仓库里始终存在。
     if not sources:
-        print(
-            "[sync] 错误：content/posts/ 下没有任何 .md 文件，已中止。\n"
-            "       这是为了防止把 posts/ 中的文章全部删除。\n"
-            "       若确实要清空站点，请手动处理。",
-            file=sys.stderr,
-        )
-        return 1
+        print("[sync] 提示：content/posts/ 下没有文章，将清空 posts/ 中的文章并生成空清单。")
 
     DST.mkdir(parents=True, exist_ok=True)
     names = [p.name for p in sources]

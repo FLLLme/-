@@ -253,7 +253,10 @@
       grid.replaceChildren();
       const empty = document.createElement('div');
       empty.className = 'empty-state';
-      empty.innerHTML = `<strong>没有匹配的文章</strong>试试更换关键词，或点击「全部」清除筛选条件。`;
+      // 区分「一篇文章都没有」和「筛选后没匹配」：前者不能提示用户去换关键词
+      empty.innerHTML = state.posts.length
+        ? `<strong>没有匹配的文章</strong>试试更换关键词，或点击「全部」清除筛选条件。`
+        : `<strong>还没有文章</strong>这里暂时空着，之后会慢慢写起来。`;
       grid.appendChild(empty);
       return;
     }

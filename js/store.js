@@ -36,39 +36,44 @@
           const manifestText = await fetchText(CFG.manifest);
           const manifest = JSON.parse(manifestText);
           files = Array.isArray(manifest) ? manifest : (manifest.posts || []);
-          if (!files.length) throw new Error('manifest.json 中没有任何文章');
 
-          // 并行拉取全部文章。
-          // 刻意使用 allSettled 而非 all：允许个别文件缺失（最常见的原因是删除了文章
-          // 却忘记同步 manifest.json）。若用 all，单个 404 就会让整站静默退回离线数据包，
-          // 表现为"删掉的文章还在、新写的文章不出现"，且没有任何报错。
-          const results = await Promise.allSettled(
-            files.map(f => fetchText(CFG.postsDir + f))
-          );
-
-          const missing = [];
-          files.forEach((f, i) => {
-            if (results[i].status === 'fulfilled') raws[f] = results[i].value;
-            else missing.push(f);
-          });
-
-          if (!Object.keys(raws).length) {
-            throw new Error('manifest.json 登记的文章全部无法读取');
-          }
-
-          if (missing.length) {
-            this.missing = missing;
-            console.warn(
-              '[store] 以下文件在 manifest.json 中登记，但无法读取，已跳过：\n  ' +
-              missing.join('\n  ') +
-              '\n  → 如果这些文章已经被删除，请同步从 posts/manifest.json 中移除对应条目。'
+          // 空清单是合法状态（新站尚未发文，或文章已被全部删除）：
+          // 视为加载成功、0 篇文章，**不能**回退到可能过期的离线数据包，也不能报错。
+          if (files.length) {
+            // 并行拉取全部文章。
+            // 刻意使用 allSettled 而非 all：允许个别文件缺失（最常见的原因是删除了文章
+            // 却忘记同步 manifest.json）。若用 all，单个 404 就会让整站静默退回离线数据包，
+            // 表现为"删掉的文章还在、新写的文章不出现"，且没有任何报错。
+            const results = await Promise.allSettled(
+              files.map(f => fetchText(CFG.postsDir + f))
             );
+
+            const missing = [];
+            files.forEach((f, i) => {
+              if (results[i].status === 'fulfilled') raws[f] = results[i].value;
+              else missing.push(f);
+            });
+
+            if (!Object.keys(raws).length) {
+              throw new Error('manifest.json 登记的文章全部无法读取');
+            }
+
+            if (missing.length) {
+              this.missing = missing;
+              console.warn(
+                '[store] 以下文件在 manifest.json 中登记，但无法读取，已跳过：\n  ' +
+                missing.join('\n  ') +
+                '\n  → 如果这些文章已经被删除，请同步从 posts/manifest.json 中移除对应条目。'
+              );
+            }
           }
 
           this.source = 'http';
         } catch (err) {
           const bundle = window.POST_BUNDLE;
-          if (bundle && Object.keys(bundle).length) {
+          // 空对象 {} 也是合法数据包（0 篇文章时由 bundle.py 生成）；
+          // 只有 bundle.js 根本不存在（undefined）才退回「加载失败」。
+          if (bundle && typeof bundle === 'object') {
             console.warn('[store] HTTP 加载失败，回退到离线数据包：', err.message);
             this.source = 'bundle';
             files = Object.keys(bundle);

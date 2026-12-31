@@ -438,16 +438,17 @@ SHA-256 哈希（`node tools/csp_hash.js` 的结果不变）。JSON-LD 是
 内容信号声明**前置**到本站 robots.txt 之上（我们的规则与 Sitemap 声明仍然生效）；
 想去掉那一段，到 Cloudflare 后台 Security → Settings → Bot traffic 里关闭即可。
 
-### 仍需在 Cloudflare 后台手动完成：根域名跳转到 www
+### 根域名跳转到 www（已在 Cloudflare 配置）
 
-`flllme.xyz`（不带 www）目前没有 DNS 记录。登录 Cloudflare 后：
+`flllme.xyz`（不带 www）已通过 Cloudflare 配置为一跳 301 到 `www.flllme.xyz`（保留路径与查询串）：
 
-1. **DNS → Records**：添加 `A` 记录，名称 `@`，内容 `192.0.2.1`（占位地址，仅让边缘接住请求），
-   **代理状态开启（橙云）**
-2. **Rules → Redirect Rules → Create rule**：自定义过滤表达式
-   `http.host eq "flllme.xyz"`；动作为 Dynamic redirect，目标
-   `concat("https://www.flllme.xyz", http.request.uri.path)`，状态码 301，
-   勾选 Preserve query string，部署即可（同时覆盖 http 与 https）
+1. **DNS → Records**：`A` 记录 `flllme.xyz` → `192.0.2.1`（占位地址），**代理开启（橙云）**
+2. **Rules → Redirect Rules**：规则 `apex-to-www`（zone 规则集 `http_request_dynamic_redirect`，
+   ref `apex_to_www`）——过滤表达式 `http.host eq "flllme.xyz"`，动作 Dynamic redirect，
+   目标 `concat("https://www.flllme.xyz", http.request.uri.path)`，状态码 301，Preserve query string
+
+该配置由 `cf` CLI（Cloudflare 官方 CLI）写入，CLI 的登录凭据缓存在本机
+`%APPDATA%\xdg.config\cloudflare\config\default.json`（OAuth 到期后需重新 `cf auth login`）。
 
 ## 四、配置 Twikoo 评论
 

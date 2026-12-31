@@ -38,7 +38,8 @@ http://127.0.0.1:8080
 ├─ start.bat               Windows 一键启动
 │
 ├─ .github/workflows/
-│   └─ sync-content.yml    ★ 把 content/ 同步为 posts/ 并重建清单
+│   ├─ sync-content.yml    ★ 把 content/ 同步为 posts/ 并重建清单
+│   └─ purge-cache.yml     每次 Pages 部署完成后清空 Cloudflare 边缘缓存
 │
 ├─ content/                ★ 内容的唯一事实来源（由 CMS 后台读写）
 │   ├─ posts/*.md          文章
@@ -449,6 +450,34 @@ SHA-256 哈希（`node tools/csp_hash.js` 的结果不变）。JSON-LD 是
 
 该配置由 `cf` CLI（Cloudflare 官方 CLI）写入，CLI 的登录凭据缓存在本机
 `%APPDATA%\xdg.config\cloudflare\config\default.json`（OAuth 到期后需重新 `cf auth login`）。
+
+---
+
+## 三·八、Cloudflare 边缘缓存（HTML 也走边缘）
+
+GitHub Pages 给 HTML 的 `Cache-Control` 是 `max-age=600`，而 Cloudflare 默认**不缓存 HTML**，
+所以以前首页 / 文章页每次都是 `cf-cache-status: DYNAMIC` —— 每次访问都要穿过 Cloudflare
+回源到美国的 GitHub Pages。css / js / 图片则已被边缘缓存 4 小时。
+
+现在加了一条 **Cache Rule**（zone 规则集 `http_request_cache_settings`，ref `edge_cache_static_site`）：
+
+| 项 | 值 |
+| --- | --- |
+| 匹配 | `http.host eq "www.flllme.xyz"`，排除 `/admin*`，排除 css / js / 图片 / 字体 / 媒体等静态资源扩展名 |
+| 缓存 | `cache: true`；Edge TTL **2 小时**（override origin）；Browser TTL 遵循源站（HTML / JSON 仍是 600s） |
+| 效果 | HTML、JSON、XML、Markdown、静态文章页、沙盒笔记页命中 `cf-cache-status: HIT`，直接从最近边缘返回；`/admin/` 始终 `DYNAMIC`；css / js / 图片维持默认 4h（`max-age=14400`） |
+
+**发版即生效**：`.github/workflows/purge-cache.yml` 监听 `pages build and deployment`
+（GitHub Pages 的部署工作流）的完成事件，成功后调用 Cloudflare `purge_cache`
+（`purge_everything`）。无论改动来自后台 CMS 还是本地 git push，Pages 一部署完就会清一次缓存。
+
+- 该工作流依赖仓库 Secret **`CLOUDFLARE_PURGE_TOKEN`**：只有「Zone → Cache Purge → Purge」
+  权限、仅限 `flllme.xyz` 的 Cloudflare API Token（名称 `blog-cache-purge-ci`）。
+  Secret 缺失时工作流只打印警告并跳过，不影响部署。
+- 手动清缓存：`cf cache purge -z flllme.xyz -f --body '{"purge_everything":true}'`
+  （需本机 `cf auth login`），或 Cloudflare 后台 Caching → Configuration → Purge Everything。
+- 验证：`curl -sI https://www.flllme.xyz/` 看 `cf-cache-status`（首次 `MISS`，再次 `HIT`）；
+  `/admin/` 应始终 `DYNAMIC`。
 
 ## 四、配置 Twikoo 评论
 

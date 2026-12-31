@@ -176,7 +176,7 @@
     const cell = (item, kind) => {
       if (!item) return `<div class="placeholder"></div>`;
       const label = kind === 'prev' ? '上一篇' : '下一篇';
-      return `<a class="${kind}" href="post.html?id=${encodeURIComponent(item.slug)}">
+      return `<a class="${kind}" href="${window.App.postUrl(item.slug)}">
         <div class="label">${label}</div>
         <span class="title">${escapeHtml(item.title)}</span>
       </a>`;

@@ -7,6 +7,8 @@
 #     content/posts/*.md     --(本工作流)-->  posts/*.md + posts/manifest.json
 #     content/works/*.json   --(本工作流)-->  posts/works.json
 #     content/friends/*.json --(本工作流)-->  posts/friends.json
+#     content/sandbox/*.json --(本工作流)-->  posts/sandbox.json
+#     posts/*.md             --(prerender.js)--> posts/<slug>.html + sitemap.xml + feed.xml
 #
 # 触发条件
 #   向 main 推送且上述任一内容目录有改动；也支持在 Actions 页面手动触发。
@@ -65,12 +67,15 @@ jobs:
       - name: 重建离线数据包 bundle.js
         run: python tools/bundle.py
 
+      - name: 预渲染静态文章页并生成 sitemap / RSS
+        run: node tools/prerender.js
+
       - name: 提交并推送
         run: |
           git config user.name  'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 
-          git add -- posts
+          git add -- posts sitemap.xml feed.xml
 
           if git diff --cached --quiet; then
             echo "posts/ 没有任何变化，跳过提交。"

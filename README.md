@@ -30,7 +30,10 @@ http://127.0.0.1:8080
 .
 ├─ .nojekyll               ★ GitHub Pages 必需，关闭 Jekyll（详见第九节）
 ├─ index.html              文章列表页
-├─ post.html               文章详情页（?id=<slug>）
+├─ post.html               文章详情页的 JS 动态兜底（?id=<slug>，已标 noindex）
+├─ sitemap.xml             （生成）站点地图：首页 + 沙盒 + 文章 + 沙盒笔记
+├─ feed.xml                （生成）RSS 2.0 订阅源（全文输出）
+├─ robots.txt              爬虫规则（含 Sitemap 声明）
 ├─ server.py               本地服务器 + DeepSeek 同源代理
 ├─ start.bat               Windows 一键启动
 │
@@ -44,6 +47,7 @@ http://127.0.0.1:8080
 │
 ├─ posts/                  前端消费的生成目录（由工作流自动维护，勿手改）
 │   ├─ *.md                从 content/posts/ 同步而来
+│   ├─ <slug>.html         （生成）预渲染的静态文章页：正文/目录/上下篇/页头页脚全在 HTML 里
 │   ├─ manifest.json       文章清单，供前端枚举
 │   ├─ works.json          作品集汇总
 │   ├─ friends.json        朋友章汇总
@@ -57,7 +61,8 @@ http://127.0.0.1:8080
 ├─ assets/                 装饰素材
 │   ├─ higanbana-line.jpg        背景的彼岸花线稿
 │   ├─ friend-frame.png          朋友章首位的花卉边框（抠自设计稿）
-│   └─ friend-bloom.png          其中的朱砂红彼岸花（单独成层，见下文）
+│   ├─ friend-bloom.png          其中的朱砂红彼岸花（单独成层，见下文）
+│   └─ og-default.png            （生成）默认分享封面 1200×630，由 tools/og-card.html 渲染
 │
 ├─ sandbox/                沙盒造物笔记子站点
 │   ├─ index.html              子站入口（列表页）
@@ -76,7 +81,8 @@ http://127.0.0.1:8080
 │   ├─ md.js               Markdown 渲染引擎（marked + 内置兜底解析器 + 输出消毒）
 │   ├─ store.js            数据层：加载并解析文章、作品集、朋友章
 │   ├─ main.js             列表页逻辑：搜索、标签筛选、卡片渲染
-│   ├─ post.js             详情页逻辑：目录、阅读进度、上下篇、Twikoo
+│   ├─ post.js             动态兜底详情页逻辑（post.html?id=）：目录、进度、上下篇、Twikoo
+│   ├─ static-post.js      预渲染静态文章页的交互层：目录高亮、进度、代码复制、评论、AI
 │   └─ ai.js               AI 问答抽屉：流式对话、上下文注入、设置面板
 │
 ├─ deploy/
@@ -88,6 +94,8 @@ http://127.0.0.1:8080
     ├─ sync_content.py     content/posts → posts 同步 + 重建 manifest
     ├─ sync_extras.py      content/works、content/friends → posts/*.json 汇总
     ├─ bundle.py           从 posts/*.md 生成离线数据包
+    ├─ prerender.js        预渲染静态文章页 posts/<slug>.html + 生成 sitemap.xml / feed.xml
+    ├─ og-card.html        OG 封面模板（1200×630，用无头浏览器渲染成 assets/og-default.png）
     ├─ extract_friend_frame.py  从设计稿抠出朋友章边框素材
     ├─ upload_plan.py      列出「需上传 / 需删除」的文件清单
     ├─ csp_hash.js         计算内联脚本的 CSP 哈希（改过之后必须重跑）
@@ -386,6 +394,61 @@ public_folder:  '/content/sandbox/notes' # 必须与物理位置严格一致
 `tools/sync_extras.py` 对空集合的处理与作品/友链一致：目录为空或不存在时
 写入 `[]`（子站显示"还没有笔记"），不会当成故障中止。
 
+---
+
+## 三·七、搜索引擎优化（静态文章页 / sitemap / RSS / 分享卡片）
+
+文章**不再以 `post.html?id=<slug>` 作为对外地址**。`node tools/prerender.js` 在构建时
+把每篇 Markdown 预渲染成 `posts/<slug>.html`：
+
+- 正文、目录、标题元信息、上下篇、页头页脚都直接写在 HTML 里，**不跑 JS 也能完整阅读**；
+  百度等不执行 JS 的爬虫与微信 / QQ / X 的链接抓取器都能直接看到内容
+- 每页有独立的 `<title>`、`description`、`canonical`、Open Graph / Twitter 卡片与
+  JSON-LD（BlogPosting），分享时显示标题、摘要与封面
+- 首页卡片与文章上下篇都指向静态页；`post.html?id=<slug>` 只作为动态兜底保留并标了
+  `noindex`，不参与收录
+- 生成物：`posts/<slug>.html`、`sitemap.xml`（首页 + `/sandbox/` + 每篇文章 + 沙盒笔记）、
+  `feed.xml`（RSS 2.0，全文输出）；已删除文章的旧静态页会被自动清理
+- 没有文章时同样正常运行：生成 `{"posts": []}`、空 feed，sitemap 仍包含首页与沙盒笔记
+
+### 相对链接
+
+旧动态页在站点根目录，正文里的相对地址（例如后台插图得到的
+`static/images/uploads/xxx.png`）是按站点根解析的。静态页位于 `/posts/` 下，
+`prerender.js` 会把这类相对 `href/src/poster` 自动改写为 `../…`；以 `/` 开头的站内绝对路径、
+`#锚点` 与带协议的地址保持不动。RSS 的 `content:encoded` 里则统一转成绝对地址。
+
+### 默认分享封面
+
+`assets/og-default.png`（1200×630）由 `tools/og-card.html` 用无头浏览器截图生成；
+要换封面就改模板后重新截图（命令写在模板头部的注释里）。
+
+### 主题脚本与 CSP
+
+静态页里的主题预设内联脚本**直接从 `post.html` 原文提取**，与新页面共用同一个
+SHA-256 哈希（`node tools/csp_hash.js` 的结果不变）。JSON-LD 是
+`<script type="application/ld+json">` 数据块，不是可执行脚本。
+
+### robots.txt 与 Cloudflare 托管 robots.txt
+
+仓库根目录的 `robots.txt` 放行全站、屏蔽 `/admin/`，并声明
+`Sitemap: https://www.flllme.xyz/sitemap.xml`。
+
+如果 Cloudflare 开启了「Bot Preference Sync / 托管 robots.txt」，它会把自动生成的
+内容信号声明**前置**到本站 robots.txt 之上（我们的规则与 Sitemap 声明仍然生效）；
+想去掉那一段，到 Cloudflare 后台 Security → Settings → Bot traffic 里关闭即可。
+
+### 仍需在 Cloudflare 后台手动完成：根域名跳转到 www
+
+`flllme.xyz`（不带 www）目前没有 DNS 记录。登录 Cloudflare 后：
+
+1. **DNS → Records**：添加 `A` 记录，名称 `@`，内容 `192.0.2.1`（占位地址，仅让边缘接住请求），
+   **代理状态开启（橙云）**
+2. **Rules → Redirect Rules → Create rule**：自定义过滤表达式
+   `http.host eq "flllme.xyz"`；动作为 Dynamic redirect，目标
+   `concat("https://www.flllme.xyz", http.request.uri.path)`，状态码 301，
+   勾选 Preserve query string，部署即可（同时覆盖 http 与 https）
+
 ## 四、配置 Twikoo 评论
 
 1. 按 [Twikoo 官方文档](https://twikoo.js.org/) 部署服务端（腾讯云函数 / Vercel / Docker 均可）。
@@ -630,15 +693,16 @@ Twikoo 的后端可以独立部署（Vercel / 腾讯云函数 / Docker），与�
 ### 工作流做了什么
 
 `.github/workflows/sync-content.yml`，触发条件是**向 main 推送且 `content/` 下
-`posts/`、`works/`、`friends/` 任一目录有改动**：
+`posts/`、`works/`、`friends/`、`sandbox/` 任一目录有改动**：
 
 1. 检出仓库
 2. 运行 `tools/sync_content.py` —— 把 `content/posts/*.md` 同步到 `posts/`，
    删除源中已不存在的文章，并按实际内容重建 `posts/manifest.json`
-3. 运行 `tools/sync_extras.py` —— 把 `content/works/*.json`、`content/friends/*.json`
-   分别汇总为 `posts/works.json`、`posts/friends.json`
+3. 运行 `tools/sync_extras.py` —— 把 `content/works/*.json`、`content/friends/*.json`、
+   `content/sandbox/*.json` 分别汇总为 `posts/works.json`、`posts/friends.json`、`posts/sandbox.json`
 4. 运行 `tools/bundle.py` —— 重建离线数据包 `posts/bundle.js`
-5. 若 `posts/` 有变化则提交并推送回 `main`（提交信息带 `[skip ci]`）
+5. 运行 `node tools/prerender.js` —— 预渲染 `posts/<slug>.html`、重建 `sitemap.xml` 与 `feed.xml`
+6. 若 `posts/`、`sitemap.xml`、`feed.xml` 有变化则提交并推送回 `main`（提交信息带 `[skip ci]`）
 
 ### 为什么不会无限循环
 
@@ -662,6 +726,7 @@ python tools/sync_content.py --dry-run   # 只看将要发生的改动
 python tools/sync_content.py             # 实际执行
 python tools/sync_extras.py              # 汇总作品集与朋友章
 python tools/bundle.py                   # 重建离线包
+node tools/prerender.js                  # 预渲染静态文章页 + 重建 sitemap.xml / feed.xml
 node tools/csp_hash.js                   # 重算内联脚本的 CSP 哈希
 ```
 

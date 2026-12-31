@@ -68,6 +68,11 @@
     return new URLSearchParams(location.search).get(name) || '';
   }
 
+  /** 文章静态页地址（由 tools/prerender.js 预渲染，供搜索引擎收录与分享） */
+  function postUrl(slug) {
+    return 'posts/' + encodeURIComponent(slug) + '.html';
+  }
+
   /* ---------------- 图标 ---------------- */
 
   /* 彼岸花站标
@@ -357,7 +362,7 @@
   /* ---------------- 页面间共享状态 ---------------- */
   window.App = {
     $, $$, escapeHtml, escapeAttr, stripMarkdown, readingTime,
-    formatDate, formatDateShort, getQuery,
+    formatDate, formatDateShort, getQuery, postUrl,
     ICONS, initTheme, setTheme, toggleTheme,
     renderHeader, renderFooter, showOfflineNotice, bindNavSpy, observeReveal
   };

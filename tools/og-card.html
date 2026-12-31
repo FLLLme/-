@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>OG 封面模板 · 未见花</title>
+<!--
+  OG 默认分享封面模板（1200×630）。
+  源文件：tools/og-card.html
+  重新生成 assets/og-default.png（需要本机有 Edge / Chrome）：
+    msedge --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=1 \
+           --window-size=1200,630 --screenshot=<绝对路径>/assets/og-default.png \
+           file:///<绝对路径>/tools/og-card.html
+  字体回退：STKaiti → KaiTi → Noto Serif SC → 宋体。
+-->
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body {
+    position: relative;
+    background:
+      radial-gradient(900px 520px at 14% 20%, #fbf8f2 0%, rgba(251,248,242,0) 70%),
+      linear-gradient(135deg, #f7f3ec 0%, #f1ece3 100%);
+    font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", SimSun, serif;
+    color: #23201d;
+  }
+
+  /* 右侧彼岸花线稿：白底用 multiply 融进纸色 */
+  .art {
+    position: absolute;
+    right: -96px;
+    top: -150px;
+    width: 760px;
+    height: 1000px;
+    overflow: hidden;
+  }
+  .art img {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 760px;
+    mix-blend-mode: multiply;
+    opacity: .92;
+    filter: grayscale(1) contrast(1.04);
+  }
+  /* 左缘柔和过渡，避免线稿在文字区边缘生硬切断 */
+  .art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, #f4f0e8 0%, rgba(244,240,232,0) 26%);
+    pointer-events: none;
+  }
+
+  /* 细边框，像一张卡纸 */
+  .frame {
+    position: absolute;
+    inset: 26px;
+    border: 1px solid rgba(35, 32, 29, .12);
+    border-radius: 6px;
+  }
+
+  .copy {
+    position: absolute;
+    left: 92px;
+    top: 102px;
+    width: 620px;
+    z-index: 2;
+  }
+
+  .eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 21px;
+    letter-spacing: .34em;
+    color: #8a8074;
+  }
+  .eyebrow .seal {
+    width: 34px;
+    height: 34px;
+    border-radius: 7px;
+    background: #c8202f;
+    color: #fbf8f2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "STKaiti", "KaiTi", serif;
+    font-size: 23px;
+    letter-spacing: 0;
+    box-shadow: 0 2px 6px rgba(200, 32, 47, .25);
+  }
+
+  h1 {
+    margin-top: 30px;
+    font-family: "STKaiti", "KaiTi", "Noto Serif SC", serif;
+    font-weight: 400;
+    font-size: 176px;
+    line-height: 1.04;
+    letter-spacing: .06em;
+    color: #1d1a17;
+  }
+
+  .rule {
+    width: 72px;
+    height: 4px;
+    border-radius: 2px;
+    background: #c8202f;
+    margin: 30px 0 26px;
+  }
+
+  .tagline {
+    font-size: 33px;
+    letter-spacing: .08em;
+    line-height: 1.5;
+    color: #403a34;
+  }
+
+  .foot {
+    position: absolute;
+    left: 92px;
+    bottom: 62px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 21px;
+    color: #7d7468;
+    letter-spacing: .12em;
+    z-index: 2;
+  }
+  .foot .dot { width: 4px; height: 4px; border-radius: 50%; background: #b3a899; }
+  .foot .domain { color: #2c2824; font-weight: 500; letter-spacing: .06em; }
+</style>
+</head>
+<body>
+  <div class="art" aria-hidden="true">
+    <img src="../assets/higanbana-line.jpg" alt="">
+  </div>
+  <div class="frame" aria-hidden="true"></div>
+
+  <div class="copy">
+    <div class="eyebrow"><span class="seal">未</span><span>文字&nbsp;/&nbsp;视觉&nbsp;/&nbsp;艺术</span></div>
+    <h1>未见花</h1>
+    <div class="rule"></div>
+    <p class="tagline">于数字彼岸，记录未见的风景。</p>
+  </div>
+
+  <div class="foot">
+    <span class="domain">www.flllme.xyz</span>
+    <span class="dot"></span>
+    <span>个人博客 · 设计 · 写作 · 日常</span>
+  </div>
+</body>
+</html>

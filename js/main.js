@@ -287,7 +287,7 @@
           <span class="sep">·</span>
           <span>${post.readingTime} 分钟阅读</span>
         </div>
-        <h2><a href="post.html?id=${encodeURIComponent(post.slug)}">${escapeHtml(post.title)}</a></h2>
+        <h2><a href="${window.App.postUrl(post.slug)}">${escapeHtml(post.title)}</a></h2>
         <p class="post-excerpt">${escapeHtml(post.excerpt)}</p>
         <div class="post-tags">
           ${post.tags.map(t => `<span class="tag" data-tag="${escapeHtml(t)}">${escapeHtml(t)}</span>`).join('')}
@@ -307,7 +307,7 @@
         return;
       }
       if (e.target.closest('a')) return;
-      location.href = `post.html?id=${encodeURIComponent(post.slug)}`;
+      location.href = window.App.postUrl(post.slug);
     });
 
     return card;

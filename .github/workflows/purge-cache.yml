@@ -19,6 +19,7 @@ on:
     workflows: ["pages build and deployment"]
     types: [completed]
     branches: [main]
+  workflow_dispatch:        # 允许在 Actions 页面手动运行（补救用）
 
 permissions: {}
 

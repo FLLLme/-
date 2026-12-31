@@ -474,8 +474,9 @@ GitHub Pages 给 HTML 的 `Cache-Control` 是 `max-age=600`，而 Cloudflare 默
 - 该工作流依赖仓库 Secret **`CLOUDFLARE_PURGE_TOKEN`**：只有「Zone → Cache Purge → Purge」
   权限、仅限 `flllme.xyz` 的 Cloudflare API Token（名称 `blog-cache-purge-ci`）。
   Secret 缺失时工作流只打印警告并跳过，不影响部署。
-- 手动清缓存：`cf cache purge -z flllme.xyz -f --body '{"purge_everything":true}'`
-  （需本机 `cf auth login`），或 Cloudflare 后台 Caching → Configuration → Purge Everything。
+- 手动清缓存：在 GitHub Actions 里手动运行 `Purge Cloudflare cache after deploy`（workflow_dispatch），
+  或 `cf cache purge -z flllme.xyz -f --body '{"purge_everything":true}'`（需本机 `cf auth login`），
+  或 Cloudflare 后台 Caching → Configuration → Purge Everything。
 - 验证：`curl -sI https://www.flllme.xyz/` 看 `cf-cache-status`（首次 `MISS`，再次 `HIT`）；
   `/admin/` 应始终 `DYNAMIC`。
 
